@@ -1,0 +1,15 @@
+{
+	"name": "adf-practice-Avinash",
+	"properties": {
+		"trustModeClaimForMi": {
+			"value": "Disabled",
+			"editable": true
+		}
+	},
+	"location": "eastus",
+	"identity": {
+		"type": "SystemAssigned",
+		"principalId": "3518ca24-0e91-4fc4-9f8e-3b247d953c84",
+		"tenantId": "463c9d43-5ccd-4002-a03f-6e00ff49f492"
+	}
+}

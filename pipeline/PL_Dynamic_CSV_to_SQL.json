@@ -1,0 +1,179 @@
+{
+	"name": "PL_Dynamic_CSV_to_SQL",
+	"properties": {
+		"activities": [
+			{
+				"name": "ForEach_SalesTable",
+				"type": "ForEach",
+				"dependsOn": [
+					{
+						"activity": "Lookup_Metadata",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"userProperties": [],
+				"typeProperties": {
+					"items": {
+						"value": "@activity('Lookup_Metadata').output.value",
+						"type": "Expression"
+					},
+					"isSequential": true,
+					"activities": [
+						{
+							"name": "Copy_CSV_to_SQLTable",
+							"type": "Copy",
+							"dependsOn": [],
+							"policy": {
+								"timeout": "0.12:00:00",
+								"retry": 0,
+								"retryIntervalInSeconds": 30,
+								"secureOutput": false,
+								"secureInput": false
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"source": {
+									"type": "DelimitedTextSource",
+									"storeSettings": {
+										"type": "AzureBlobFSReadSettings",
+										"recursive": true,
+										"enablePartitionDiscovery": false
+									},
+									"formatSettings": {
+										"type": "DelimitedTextReadSettings"
+									}
+								},
+								"sink": {
+									"type": "AzureSqlSink",
+									"preCopyScript": {
+										"value": "@{concat('TRUNCATE TABLE ', item().target_schema, '.', item().target_table_name)}",
+										"type": "Expression"
+									},
+									"writeBehavior": "insert",
+									"sqlWriterUseTableLock": false,
+									"disableMetricsCollection": false
+								},
+								"enableStaging": false,
+								"translator": {
+									"type": "TabularTranslator",
+									"typeConversion": true,
+									"typeConversionSettings": {
+										"allowDataTruncation": true,
+										"treatBooleanAsNumber": false
+									}
+								}
+							},
+							"inputs": [
+								{
+									"referenceName": "DS_DelimitedText_Dynamic",
+									"type": "DatasetReference",
+									"parameters": {
+										"SourceLocation": {
+											"value": "@item().source_location",
+											"type": "Expression"
+										},
+										"SourceFileName": {
+											"value": "@item().source_file_name",
+											"type": "Expression"
+										},
+										"SourceContainer": {
+											"value": "@item().source_container",
+											"type": "Expression"
+										}
+									}
+								}
+							],
+							"outputs": [
+								{
+									"referenceName": "DS_AzureSqlTable_Dynamic",
+									"type": "DatasetReference",
+									"parameters": {
+										"SchemaName": "@item().target_schema",
+										"TableName": {
+											"value": "@item().target_table_name",
+											"type": "Expression"
+										}
+									}
+								}
+							]
+						},
+						{
+							"name": "Send_mail",
+							"type": "WebActivity",
+							"dependsOn": [
+								{
+									"activity": "Copy_CSV_to_SQLTable",
+									"dependencyConditions": [
+										"Succeeded"
+									]
+								}
+							],
+							"policy": {
+								"timeout": "0.12:00:00",
+								"retry": 0,
+								"retryIntervalInSeconds": 30,
+								"secureOutput": false,
+								"secureInput": false
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"method": "POST",
+								"headers": {
+									"Content-Type": "application/json"
+								},
+								"url": "https://prod-29.centralindia.logic.azure.com:443/workflows/ff480f49a88d4f50957fd73b766c9eae/triggers/When_an_HTTP_request_is_received/paths/invoke?api-version=2016-10-01&sp=%2Ftriggers%2FWhen_an_HTTP_request_is_received%2Frun&sv=1.0&sig=0938u2ea-dz3i41oXRFzwmCtYqq8vsuvGF0xSDHXcR4",
+								"body": {
+									"value": "@json(concat('{\n  \"to\": \"', item().business_email, '\",\n  \"subject\": \"Ingestion Successful for ', item().target_table_name, '\",\n  \"tableName\": \"', item().target_table_name, '\",\n  \"fileName\": \"', item().source_file_name, '\",\n  \"status\": \"SUCCESS\"\n}'))",
+									"type": "Expression"
+								}
+							}
+						}
+					]
+				}
+			},
+			{
+				"name": "Lookup_Metadata",
+				"type": "Lookup",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"source": {
+						"type": "AzureSqlSource",
+						"sqlReaderQuery": "SELECT \r\n    source_container, \r\n    source_location, \r\n    source_file_name, \r\n    target_schema, \r\n    target_table_name,\r\n    business_email\r\nFROM dbo.pipeline_metadata_config \r\nWHERE is_active = 1",
+						"queryTimeout": "02:00:00",
+						"partitionOption": "None"
+					},
+					"dataset": {
+						"referenceName": "DS_AzureSqlTable_Dynamic",
+						"type": "DatasetReference",
+						"parameters": {
+							"SchemaName": {
+								"value": "@pipeline().parameters.TargetSchema",
+								"type": "Expression"
+							},
+							"TableName": "pipeline_metadata_config"
+						}
+					},
+					"firstRowOnly": false
+				}
+			}
+		],
+		"parameters": {
+			"TargetSchema": {
+				"type": "string"
+			}
+		},
+		"annotations": [],
+		"lastPublishTime": "2026-08-22T17:50:02Z"
+	},
+	"type": "Microsoft.DataFactory/factories/pipelines"
+}

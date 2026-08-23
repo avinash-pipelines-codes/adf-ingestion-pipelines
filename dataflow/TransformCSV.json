@@ -1,0 +1,81 @@
+{
+	"name": "TransformCSV",
+	"properties": {
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "Dataflow_Source",
+						"type": "DatasetReference"
+					},
+					"name": "sourceCSV"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "Dataflow_Sink",
+						"type": "DatasetReference"
+					},
+					"name": "DepartmentalSal"
+				}
+			],
+			"transformations": [
+				{
+					"name": "selectCols"
+				},
+				{
+					"name": "filterRows"
+				},
+				{
+					"name": "ITOperations"
+				},
+				{
+					"name": "derivedColumn"
+				},
+				{
+					"name": "aggregateSal"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          EMP_ID as string,",
+				"          FIRST_NAME as string,",
+				"          LAST_NAME as string,",
+				"          DEPARTMENT as string,",
+				"          SALARY as integer",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     ignoreNoFilesFound: false) ~> sourceCSV",
+				"sourceCSV select(mapColumn(",
+				"          EMP_ID,",
+				"          DEPARTMENT,",
+				"          SALARY",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> selectCols",
+				"selectCols filter(DEPARTMENT != 'Finance') ~> filterRows",
+				"filterRows split(DEPARTMENT == 'IT Operations',",
+				"     DEPARTMENT == 'Data Engineering',",
+				"     DEPARTMENT == 'Cloud Engineering',",
+				"     DEPARTMENT == 'DevOps',",
+				"     DEPARTMENT == 'QA Engineering',",
+				"     disjoint: false) ~> ITOperations@(OPERATIONS, DataEngineering, CloudEngineering, DevOps, QAEngineering)",
+				"ITOperations@QAEngineering derive(SALARY = coalesce(DEPARTMENT,'N/A')) ~> derivedColumn",
+				"ITOperations@CloudEngineering aggregate(groupBy(DEPARTMENT),",
+				"     SALARY = sum(SALARY)) ~> aggregateSal",
+				"derivedColumn sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     partitionFileNames:['NewData.csv'],",
+				"     umask: 0022,",
+				"     preCommands: [],",
+				"     postCommands: [],",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     partitionBy('hash', 1)) ~> DepartmentalSal"
+			]
+		}
+	}
+}

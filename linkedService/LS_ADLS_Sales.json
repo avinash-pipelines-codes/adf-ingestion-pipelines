@@ -1,0 +1,11 @@
+{
+	"name": "LS_ADLS_Sales",
+	"type": "Microsoft.DataFactory/factories/linkedservices",
+	"properties": {
+		"annotations": [],
+		"type": "AzureBlobFS",
+		"typeProperties": {
+			"url": "https://stavinash01.dfs.core.windows.net/"
+		}
+	}
+}
